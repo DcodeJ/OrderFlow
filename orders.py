@@ -1,5 +1,6 @@
 """Podstawowe operacje na zamówieniach."""
 
+from datetime import datetime, timedelta
 from customers import get_customer_name
 from products import format_price
 from storage import load_json, save_json
@@ -8,6 +9,7 @@ from validation import require_choice, validate_order_items
 
 
 ORDERS_FILE = "orders.json"
+CANCELLATION_LIMIT_MINUTES = {"PROCESSING": 15, "PAID": 30}
 KNOWN_ORDER_STATUSES = [
     "NEW",
     "PAID",
@@ -102,6 +104,36 @@ def change_order_status(order, new_status):
         raise ValueError("Statusu zamówienia anulowanego nie można zmienić.")
 
     order["status"] = normalized_status
+
+
+def validate_order_cancellation(order, now):
+    """Sprawdza czy zamówienie można anulować w podanym momencie."""
+    status = order.get("status")
+    if status == "NEW":
+        return
+    if status == "CANCELLED":
+        raise ValueError("To zamówienie zostało już anulowane.")
+
+    limit = CANCELLATION_LIMIT_MINUTES.get(status)
+    if limit is None:
+        raise ValueError(f"Nie można anulować zamówienia w statusie {status}.")
+
+    try:
+        created_at = datetime.fromisoformat(order["created_at"])
+        elapsed = now - created_at
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError("Nie można sprawdzić daty utworzenia zamówienia.") from error
+
+    if elapsed < timedelta(0):
+        raise ValueError("Data utworzenia zamówienia jest w przyszłości.")
+    if elapsed > timedelta(minutes=limit):
+        raise ValueError(f"Minęło więcej niż {limit} minut od utworzenia zamówienia.")
+
+
+def cancel_order(order, now):
+    """Zmienia status po sprawdzeniu warunków anulowania."""
+    validate_order_cancellation(order, now)
+    order["status"] = "CANCELLED"
 
 
 def sort_orders_by_date(orders, descending=True):
