@@ -136,6 +136,15 @@ def cancel_order(order, now):
     order["status"] = "CANCELLED"
 
 
+def get_cancellation_refund_message(payment_method, previous_status):
+    """Zwraca przypomnienie o zwrocie po anulowaniu lub None."""
+    if payment_method != "TRANSFER":
+        return None
+    if previous_status == "PAID":
+        return "Wykonaj ręczny zwrot środków za opłacony przelew."
+    return "Jeśli przelew wpłynął, wykonaj ręczny zwrot środków."
+
+
 def sort_orders_by_date(orders, descending=True):
     """Zwraca zamówienia posortowane według daty utworzenia."""
     return sorted(orders, key=lambda order: order["created_at"], reverse=descending)

@@ -13,6 +13,7 @@ from orders import (
     display_order_list,
     display_order_report,
     find_order_by_id,
+    get_cancellation_refund_message,
     load_orders,
     save_orders,
     cancel_order,
@@ -258,11 +259,10 @@ def handle_order_cancellation():
 
     save_orders(orders)
     print(f"Anulowano zamówienie {order_id}.")
-    if order.get("payment_method") == "TRANSFER":
-        if previous_status == "PAID":
-            print("Wykonaj ręczny zwrot środków za opłacony przelew.")
-        else:
-            print("Jeśli przelew wpłynął, wykonaj ręczny zwrot środków.")
+    refund_message = get_cancellation_refund_message(order.get("payment_method"), previous_status)
+    if refund_message:
+        print(refund_message)
+
 
 def handle_order_report():
     """Obsługuje wyświetlenie podsumowania zamówień."""
