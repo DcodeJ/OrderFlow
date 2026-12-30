@@ -85,6 +85,8 @@ def test_no_save_on_refusal_or_resignation(test_file, monkeypatch, capsys, answe
 @pytest.mark.parametrize("status, method, refund", [
     ("PAID", "TRANSFER", "Wykonaj ręczny zwrot"),
     ("NEW", "TRANSFER", "Jeśli przelew wpłynął"),
+    ("PROCESSING", "TRANSFER", "Jeśli przelew wpłynął"),
+    ("PAID", "CARD", None),
     ("NEW", "CARD", None),
     ("NEW", "CASH_ON_DELIVERY", None),
 ])
@@ -122,6 +124,25 @@ def test_limit_expires_before_confirmation(test_file, monkeypatch, capsys):
     main.handle_order_cancellation()
     assert "30 minut" in capsys.readouterr().out
     assert test_file.read_bytes() == original
+
+
+def test_order_shipped_while_waiting_for_confirmation(monkeypatch, capsys):
+    paid = make_order("PAID")
+    shipped = make_order("SHIPPED")
+    snapshots = iter([[paid], [shipped]])
+    monkeypatch.setattr(main, "load_orders", lambda: next(snapshots))
+    monkeypatch.setattr(main, "get_current_datetime", lambda: START)
+    monkeypatch.setattr(main, "save_orders", lambda orders: pytest.fail("Nieoczekiwany zapis"))
+    enter_answers(monkeypatch, "ORD-0001", "TAK")
+
+    main.handle_order_cancellation()
+
+    output = capsys.readouterr().out
+    assert "SHIPPED" in output
+    assert "Anulowano zamówienie" not in output
+    assert paid == make_order("PAID")
+    assert shipped == make_order("SHIPPED")
+
 
 def test_save_error_in_menu(test_file, monkeypatch, capsys):
     def fail_save(orders):
